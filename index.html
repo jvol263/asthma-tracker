@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#4a90a4">
+<title>Asthma Tracker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f0f4f8; --card: #ffffff; --primary: #4a90a4; --primary-dark: #3a7a8e;
+  --primary-light: #e8f4f8; --text: #2d3748; --text-light: #718096;
+  --border: #e2e8f0; --danger: #e53e3e; --success: #38a169; --warning: #d69e2e;
+  --cold-blue: #4299e1; --asthma-orange: #ed8936;
+  --shadow: 0 2px 8px rgba(0,0,0,0.08); --nav-height: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --med-flutiform: #e8736c; --med-pulmicort: #5da9e9; --med-spiriva: #4db6ac;
+  --med-montelukast: #f5a623; --med-theophylline: #9b59b6;
+  --med-dextromethorphan: #8d9a5b; --med-bromhexine: #e57f9a;
+}
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text); min-height: 100vh;
+  overflow-x: hidden; -webkit-tap-highlight-color: transparent;
+}
+body { padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px); }
+
+.app-header {
+  position: sticky; top: 0; z-index: 100; background: var(--primary);
+  color: white; padding: 12px 16px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+.app-header h1 { font-size: 18px; font-weight: 600; }
+.header-date { font-size: 13px; opacity: 0.9; }
+
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  background: var(--card); border-top: 1px solid var(--border);
+  display: flex; padding-bottom: var(--safe-bottom);
+  box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+}
+.nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 8px 4px; border: none; background: transparent;
+  color: var(--text-light); font-size: 10px; cursor: pointer;
+  transition: color 0.2s; gap: 2px; min-height: var(--nav-height);
+}
+.nav-btn .nav-icon { font-size: 22px; }
+.nav-btn.active { color: var(--primary); }
+.nav-btn.active .nav-icon { transform: scale(1.1); }
+
+.tab-content { display: none; padding: 16px; max-width: 600px; margin: 0 auto; }
+.tab-content.active { display: block; }
+
+.card {
+  background: var(--card); border-radius: 12px; padding: 16px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.card-title {
+  font-size: 14px; font-weight: 600; color: var(--text-light);
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+}
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.med-card {
+  background: var(--card); border-radius: 12px; padding: 12px 16px;
+  margin-bottom: 8px; box-shadow: var(--shadow);
+  border-left: 4px solid var(--border); transition: border-color 0.3s;
+}
+.med-card.changed { border-left-color: var(--warning) !important; }
+.med-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.med-name {
+  font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px;
+}
+.med-color-dot {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+}
+.med-unit { font-size: 11px; color: var(--text-light); font-weight: 400; }
+.med-doses { display: flex; gap: 12px; align-items: center; }
+.dose-group { display: flex; align-items: center; gap: 6px; }
+.dose-label { font-size: 11px; font-weight: 600; color: var(--text-light); min-width: 24px; }
+
+.stepper {
+  display: flex; align-items: center; gap: 0;
+  background: var(--bg); border-radius: 8px; overflow: hidden;
+}
+.stepper button {
+  width: 36px; height: 36px; border: none; background: transparent;
+  font-size: 18px; font-weight: 700; color: var(--primary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.stepper button:active { background: var(--primary-light); }
+.stepper button:disabled { color: var(--border); cursor: default; }
+.stepper .dose-value {
+  width: 32px; text-align: center; font-size: 16px; font-weight: 700;
+  color: var(--text);
+}
+
+.severity-slider-container { margin-bottom: 16px; }
+.slider-label {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px; font-size: 13px; font-weight: 600;
+}
+.slider-value { font-size: 20px; font-weight: 700; min-width: 32px; text-align: right; }
+input[type="range"] {
+  -webkit-appearance: none; width: 100%; height: 8px; border-radius: 4px;
+  outline: none; background: linear-gradient(to right, var(--success), var(--warning), var(--danger));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%;
+  background: white; border: 3px solid var(--primary); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+.energy-slider input[type="range"] {
+  background: linear-gradient(to right, var(--danger), var(--warning), var(--success));
+}
+
+.symptom-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.symptom-chip {
+  padding: 8px 14px; border-radius: 20px; border: 2px solid var(--border);
+  background: var(--card); font-size: 13px; cursor: pointer;
+  transition: all 0.2s; user-select: none; -webkit-user-select: none;
+}
+.symptom-chip.active {
+  background: var(--primary-light); border-color: var(--primary);
+  color: var(--primary-dark);
+}
+.symptom-chip.cold-indicator.active {
+  background: #ebf5ff; border-color: var(--cold-blue); color: #2b6cb0;
+}
+.symptom-chip.asthma-indicator.active {
+  background: #feebc8; border-color: var(--asthma-orange); color: #c05621;
+}
+.symptom-chip .chip-label { font-weight: 500; }
+.symptom-chip .chip-value {
+  font-size: 11px; display: block; color: var(--text-light); margin-top: 2px;
+}
+.symptom-chip.active .chip-value { color: inherit; opacity: 0.8; }
+
+.ca-gauge { margin-top: 16px; padding: 12px; background: var(--bg); border-radius: 10px; }
+.ca-gauge-label {
+  display: flex; justify-content: space-between; font-size: 12px;
+  font-weight: 600; margin-bottom: 6px;
+}
+.ca-gauge-label .cold { color: var(--cold-blue); }
+.ca-gauge-label .asthma { color: var(--asthma-orange); }
+.ca-bar-track {
+  height: 12px; border-radius: 6px; position: relative; overflow: hidden;
+  background: linear-gradient(to right, var(--cold-blue), #ccc 45%, #ccc 55%, var(--asthma-orange));
+}
+.ca-bar-indicator {
+  position: absolute; top: -2px; width: 16px; height: 16px; border-radius: 50%;
+  background: white; border: 3px solid var(--text); transform: translateX(-50%);
+  transition: left 0.3s; box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.ca-result-text { text-align: center; font-size: 13px; font-weight: 600; margin-top: 6px; }
+
+.trigger-cat-btn {
+  padding: 10px 14px; border: 2px solid var(--border); border-radius: 10px;
+  background: var(--card); cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; gap: 6px; transition: all 0.2s;
+}
+.trigger-cat-btn.selected { border-color: var(--primary); background: var(--primary-light); }
+.trigger-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.trigger-subcats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.trigger-sub-btn {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 16px;
+  background: var(--card); font-size: 12px; cursor: pointer;
+}
+.trigger-sub-btn.selected {
+  background: var(--primary); color: white; border-color: var(--primary);
+}
+.trigger-list { margin-top: 12px; }
+.trigger-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: var(--bg); border-radius: 8px;
+  margin-bottom: 6px; font-size: 13px;
+}
+.trigger-item .remove-btn {
+  background: none; border: none; color: var(--danger); font-size: 18px;
+  cursor: pointer; padding: 0 4px;
+}
+.add-trigger-btn {
+  width: 100%; padding: 12px; border: 2px dashed var(--border); border-radius: 10px;
+  background: transparent; color: var(--primary); font-size: 14px;
+  font-weight: 600; cursor: pointer; transition: all 0.2s;
+}
+.add-trigger-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+
+.chart-container {
+  background: var(--card); border-radius: 12px; padding: 16px;
+  box-shadow: var(--shadow); margin-bottom: 12px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.chart-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.chart-range-btns { display: flex; gap: 4px; }
+.range-btn {
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; font-size: 12px; cursor: pointer; color: var(--text-light);
+}
+.range-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+.chart-area { position: relative; height: 250px; min-width: 100%; }
+.chart-bars {
+  display: flex; align-items: flex-end; height: 200px; gap: 2px;
+  position: relative; padding-bottom: 30px;
+}
+.chart-day {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  min-width: 28px; position: relative;
+}
+.bar-stack {
+  width: 100%; max-width: 24px; display: flex; flex-direction: column-reverse;
+  position: relative; cursor: pointer;
+}
+.bar-segment {
+  width: 100%; min-height: 0; transition: height 0.3s; position: relative;
+}
+.bar-segment:not(:last-child) { border-top: 1px solid rgba(255,255,255,0.4); }
+.chart-date-label {
+  font-size: 9px; color: var(--text-light); margin-top: 4px;
+  writing-mode: vertical-lr; text-orientation: mixed;
+  transform: rotate(180deg); height: 24px;
+}
+.trigger-marker {
+  position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+  font-size: 14px; cursor: pointer;
+}
+.chart-svg-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 200px;
+  pointer-events: none;
+}
+.chart-legend {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+  padding-top: 12px; border-top: 1px solid var(--border);
+}
+.legend-item {
+  display: flex; align-items: center; gap: 4px; font-size: 11px;
+  cursor: pointer; opacity: 1; transition: opacity 0.2s;
+}
+.legend-item.hidden { opacity: 0.3; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+.quick-stats { display: flex; gap: 8px; margin-bottom: 12px; }
+.stat-card {
+  flex: 1; background: var(--card); border-radius: 10px; padding: 12px;
+  text-align: center; box-shadow: var(--shadow);
+}
+.stat-value { font-size: 24px; font-weight: 700; color: var(--primary); }
+.stat-label { font-size: 10px; color: var(--text-light); margin-top: 2px; }
+
+.calendar-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.calendar-nav button {
+  background: none; border: none; font-size: 20px; color: var(--primary);
+  cursor: pointer; padding: 8px;
+}
+.calendar-month { font-size: 16px; font-weight: 600; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-header {
+  text-align: center; font-size: 11px; font-weight: 600;
+  color: var(--text-light); padding: 4px;
+}
+.cal-day {
+  aspect-ratio: 1; border-radius: 8px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: 13px; font-weight: 500;
+  cursor: pointer; position: relative; transition: transform 0.1s;
+}
+.cal-day:active { transform: scale(0.95); }
+.cal-day.empty { cursor: default; }
+.cal-day.today { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cal-day.no-data { background: #edf2f7; color: var(--text-light); }
+.cal-day.sev-0 { background: #c6f6d5; color: #276749; }
+.cal-day.sev-1 { background: #fefcbf; color: #975a16; }
+.cal-day.sev-2 { background: #fbd38d; color: #c05621; }
+.cal-day.sev-3 { background: #feb2b2; color: #c53030; }
+.cal-day .cal-trigger { font-size: 8px; position: absolute; top: 2px; right: 2px; }
+
+.cal-summary {
+  background: var(--card); border-radius: 10px; padding: 12px 16px;
+  margin-bottom: 12px; box-shadow: var(--shadow); text-align: center; font-size: 14px;
+}
+.cal-summary strong { color: var(--success); }
+
+.data-table-container {
+  overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 16px;
+}
+.data-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 500px; }
+.data-table th {
+  background: var(--primary); color: white; padding: 8px 10px;
+  text-align: left; font-weight: 600; white-space: nowrap; position: sticky; top: 0;
+}
+.data-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data-table tr:nth-child(even) { background: var(--bg); }
+.data-section-tabs { display: flex; gap: 4px; margin-bottom: 12px; overflow-x: auto; }
+.data-tab-btn {
+  padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--card); font-size: 12px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; color: var(--text-light);
+}
+.data-tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+.export-btn {
+  padding: 10px 20px; background: var(--primary); color: white; border: none;
+  border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px;
+}
+.export-btn:active { background: var(--primary-dark); }
+
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 0; border-bottom: 1px solid var(--border);
+}
+.setting-label { font-size: 14px; font-weight: 500; }
+.setting-desc { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+.toggle { position: relative; width: 50px; height: 28px; }
+.toggle input { display: none; }
+.toggle-slider {
+  position: absolute; inset: 0; background: var(--border); border-radius: 14px;
+  cursor: pointer; transition: background 0.3s;
+}
+.toggle-slider::before {
+  content: ''; position: absolute; width: 22px; height: 22px; border-radius: 50%;
+  background: white; top: 3px; left: 3px; transition: transform 0.3s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.toggle input:checked + .toggle-slider { background: var(--primary); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(22px); }
+
+.sync-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-light); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.sync-dot.syncing { background: var(--warning); animation: pulse 1s infinite; }
+.sync-dot.error { background: var(--danger); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+.toast {
+  position: fixed; bottom: calc(var(--nav-height) + var(--safe-bottom) + 20px);
+  left: 50%; transform: translateX(-50%) translateY(100px);
+  background: var(--text); color: white; padding: 10px 20px; border-radius: 10px;
+  font-size: 13px; z-index: 1000; opacity: 0; transition: all 0.3s; white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.bar-tooltip {
+  position: fixed; background: var(--text); color: white; padding: 8px 12px;
+  border-radius: 8px; font-size: 12px; z-index: 200; pointer-events: none;
+  max-width: 200px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: none;
+}
+.bar-tooltip.visible { display: block; }
+
+.med-notes-input {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 13px; font-family: inherit; resize: none; background: var(--bg); margin-top: 8px;
+}
+.no-symptoms-banner {
+  text-align: center; padding: 20px; color: var(--success); font-size: 16px; font-weight: 600;
+}
+.peak-flow-section { display: none; }
+.peak-flow-section.visible { display: block; }
+.pf-input {
+  width: 100px; padding: 8px 12px; border: 2px solid var(--border); border-radius: 8px;
+  font-size: 18px; font-weight: 700; text-align: center;
+}
+.pf-zone {
+  display: inline-block; padding: 4px 12px; border-radius: 12px;
+  font-size: 12px; font-weight: 600; margin-left: 8px;
+}
+.pf-zone.green { background: #c6f6d5; color: #276749; }
+.pf-zone.yellow { background: #fefcbf; color: #975a16; }
+.pf-zone.red { background: #fed7d7; color: #c53030; }
+.filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.filter-input {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 13px; font-family: inherit;
+}
+.lang-toggle {
+  display: flex; border: 1px solid rgba(255,255,255,0.4);
+  border-radius: 6px; overflow: hidden;
+}
+.lang-btn {
+  padding: 4px 10px; background: transparent; border: none;
+  color: rgba(255,255,255,0.7); font-size: 12px; cursor: pointer; font-weight: 600;
+}
+.lang-btn.active { background: rgba(255,255,255,0.2); color: white; }
+@media (max-width: 380px) {
+  .med-doses { flex-direction: column; gap: 6px; }
+  .quick-stats { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1 id="app-title">Asthma Tracker</h1>
+    <div class="header-date" id="header-date"></div>
+  </div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" onclick="setLang('ja')">JP</button>
+  </div>
+</header>
+
+<!-- DASHBOARD TAB -->
+<div id="tab-dashboard" class="tab-content active">
+  <div class="quick-stats" id="quick-stats">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-since-trigger">-</div>
+      <div class="stat-label" id="stat-since-trigger-label">Days since trigger</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-healthy">-</div>
+      <div class="stat-label" id="stat-healthy-label">Healthy days streak</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-cycle">-</div>
+      <div class="stat-label" id="stat-cycle-label">Days in cycle</div>
+    </div>
+  </div>
+  <div class="chart-container">
+    <div class="chart-header">
+      <div class="card-title" id="chart-title">Medicine &amp; Symptoms</div>
+      <div class="chart-range-btns">
+        <button class="range-btn" data-range="7">7d</button>
+        <button class="range-btn active" data-range="14">14d</button>
+        <button class="range-btn" data-range="30">30d</button>
+        <button class="range-btn" data-range="90">90d</button>
+      </div>
+    </div>
+    <div class="chart-area" id="chart-area">
+      <div class="chart-bars" id="chart-bars"></div>
+      <svg class="chart-svg-overlay" id="chart-svg"></svg>
+    </div>
+    <div class="chart-legend" id="chart-legend"></div>
+  </div>
+  <div class="card" id="dashboard-ca-gauge" style="display:none;">
+    <div class="card-title" id="ca-gauge-title-dash">Cold vs Asthma (Today)</div>
+    <div class="ca-gauge">
+      <div class="ca-gauge-label">
+        <span class="cold" id="ca-cold-label-dash">Cold</span>
+        <span class="asthma" id="ca-asthma-label-dash">Asthma</span>
+      </div>
+      <div class="ca-bar-track">
+        <div class="ca-bar-indicator" id="ca-indicator-dash" style="left:50%"></div>
+      </div>
+      <div class="ca-result-text" id="ca-result-dash"></div>
+    </div>
+  </div>
+</div>
+
+<!-- LOG TAB -->
+<div id="tab-log" class="tab-content">
+  <div class="section-header">
+    <div class="card-title" id="med-section-title">Medicines</div>
+    <div class="sync-status">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-text">Synced</span>
+    </div>
+  </div>
+  <div id="medicine-list"></div>
+  <textarea class="med-notes-input" id="med-notes" placeholder="Notes (optional)..." rows="2"></textarea>
+
+  <div style="margin-top: 20px;">
+    <div class="card-title" id="symptom-section-title">Symptoms</div>
+    <div class="card">
+      <div class="severity-slider-container">
+        <div class="slider-label">
+          <span id="severity-label">Severity</span>
+          <span class="slider-value" id="severity-value">0</span>
+        </div>
+        <input type="range" id="severity-slider" min="0" max="10" value="0">
+      </div>
+      <div class="severity-slider-container energy-slider">
+        <div class="slider-label">
+          <span id="energy-label">Energy</span>
+          <span class="slider-value" id="energy-value">100%</span>
+        </div>
+        <input type="range" id="energy-slider" min="0" max="100" value="100" step="5">
+      </div>
+    </div>
+    <div id="no-symptoms-banner" class="no-symptoms-banner" style="display:none;">&#10003; No symptoms today</div>
+    <div id="symptom-chips-container" class="card">
+      <div class="symptom-chips" id="symptom-chips"></div>
+      <div class="ca-gauge" id="ca-gauge-log" style="display:none; margin-top: 16px;">
+        <div class="ca-gauge-label">
+          <span class="cold" id="ca-cold-label">Cold</span>
+          <span class="asthma" id="ca-asthma-label">Asthma</span>
+        </div>
+        <div class="ca-bar-track">
+          <div class="ca-bar-indicator" id="ca-indicator" style="left:50%"></div>
+        </div>
+        <div class="ca-result-text" id="ca-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="peak-flow-section card" id="peak-flow-section">
+    <div class="card-title" id="pf-title">Peak Flow</div>
+    <div style="display:flex; align-items:center;">
+      <input type="number" class="pf-input" id="pf-input" placeholder="L/min">
+      <span class="pf-zone" id="pf-zone" style="display:none;"></span>
+    </div>
+  </div>
+
+  <div style="margin-top: 20px;">
+    <div class="card-title" id="trigger-section-title">Triggers</div>
+    <div class="card">
+      <div class="trigger-cats" id="trigger-cats"></div>
+      <div class="trigger-subcats" id="trigger-subcats"></div>
+      <button class="add-trigger-btn" id="add-trigger-btn" style="display:none;">+ Add Trigger</button>
+      <div class="trigger-list" id="trigger-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDAR TAB -->
+<div id="tab-calendar" class="tab-content">
+  <div class="cal-summary" id="cal-summary"></div>
+  <div class="card">
+    <div class="calendar-nav">
+      <button onclick="calNav(-1)">&#9664;</button>
+      <span class="calendar-month" id="cal-month-label"></span>
+      <button onclick="calNav(1)">&#9654;</button>
+    </div>
+    <div class="calendar-grid" id="cal-grid"></div>
+  </div>
+</div>
+
+<!-- DATA TAB -->
+<div id="tab-data" class="tab-content">
+  <div class="data-section-tabs" id="data-tabs">
+    <button class="data-tab-btn active" data-dtab="medicine" id="dtab-medicine">Medicine</button>
+    <button class="data-tab-btn" data-dtab="symptoms" id="dtab-symptoms">Symptoms</button>
+    <button class="data-tab-btn" data-dtab="triggers" id="dtab-triggers">Triggers</button>
+    <button class="data-tab-btn" data-dtab="timeline" id="dtab-timeline">Timeline</button>
+  </div>
+  <div class="filter-row">
+    <input type="date" class="filter-input" id="filter-from">
+    <span style="align-self:center; color:var(--text-light);">to</span>
+    <input type="date" class="filter-input" id="filter-to">
+  </div>
+  <div class="data-table-container" id="data-table-container"></div>
+  <button class="export-btn" id="export-btn" onclick="exportCSV()">Export CSV</button>
+</div>
+
+<!-- SETTINGS TAB -->
+<div id="tab-settings" class="tab-content">
+  <div class="card">
+    <div class="setting-row">
+      <div>
+        <div class="setting-label" id="set-lang-label">Language</div>
+        <div class="setting-desc" id="set-lang-desc">English / Japanese</div>
+      </div>
+      <div class="lang-toggle">
+        <button class="lang-btn active" onclick="setLang('en')" id="set-en-btn">EN</button>
+        <button class="lang-btn" onclick="setLang('ja')" id="set-ja-btn">JP</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label" id="set-pf-label">Peak Flow</div>
+        <div class="setting-desc" id="set-pf-desc">Show peak flow input</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="setting-pf-toggle" onchange="togglePeakFlow()">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row" id="pf-best-row" style="display:none;">
+      <div>
+        <div class="setting-label" id="set-pf-best-label">Personal Best PEF</div>
+        <div class="setting-desc" id="set-pf-best-desc">For zone calculation (L/min)</div>
+      </div>
+      <input type="number" class="pf-input" id="pf-best-input" placeholder="0" style="width:80px;" onchange="savePFBest()">
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label" id="set-firebase-label">Firebase URL</div>
+        <div class="setting-desc" id="set-firebase-desc">Database connection</div>
+      </div>
+      <div class="sync-status">
+        <div class="sync-dot" id="settings-sync-dot"></div>
+        <span id="settings-sync-text">Not configured</span>
+      </div>
+    </div>
+    <div style="padding: 12px 0;">
+      <input type="text" class="filter-input" id="firebase-url-input" placeholder="https://your-project.firebaseio.com" style="width:100%; margin-bottom:8px;">
+      <button class="export-btn" onclick="saveFirebaseUrl()" style="width:100%;" id="save-fb-btn">Save Firebase URL</button>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label" id="set-sync-label">Manual Sync</div>
+        <div class="setting-desc" id="set-sync-desc">Force sync with Firebase</div>
+      </div>
+      <button class="export-btn" onclick="manualSync()" style="padding: 8px 16px; font-size: 12px;" id="manual-sync-btn">Sync Now</button>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label" id="set-clear-label">Clear Local Data</div>
+        <div class="setting-desc" id="set-clear-desc" style="color:var(--danger);">Remove all local data</div>
+      </div>
+      <button class="export-btn" onclick="clearLocalData()" style="padding: 8px 16px; font-size: 12px; background: var(--danger);" id="clear-data-btn">Clear</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="dashboard">
+    <span class="nav-icon">&#128202;</span>
+    <span class="nav-label" data-i18n="nav_dashboard">Dashboard</span>
+  </button>
+  <button class="nav-btn" data-tab="log">
+    <span class="nav-icon">&#9998;</span>
+    <span class="nav-label" data-i18n="nav_log">Log</span>
+  </button>
+  <button class="nav-btn" data-tab="calendar">
+    <span class="nav-icon">&#128197;</span>
+    <span class="nav-label" data-i18n="nav_calendar">Calendar</span>
+  </button>
+  <button class="nav-btn" data-tab="data">
+    <span class="nav-icon">&#128203;</span>
+    <span class="nav-label" data-i18n="nav_data">Data</span>
+  </button>
+  <button class="nav-btn" data-tab="settings">
+    <span class="nav-icon">&#9881;</span>
+    <span class="nav-label" data-i18n="nav_settings">Settings</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="bar-tooltip" id="bar-tooltip"></div>
+
+<script>
+const STORAGE_KEY = 'asthma_tracker_v1';
+const SECRET_PATH = 'at_m7k3p9x2w5';
+let FIREBASE_URL = 'https://asthma-tracker-deeb2-default-rtdb.firebaseio.com';
+let currentLang = 'en';
+let chartRange = 14;
+let calMonth = new Date().getMonth();
+let calYear = new Date().getFullYear();
+let activeDataTab = 'medicine';
+let hiddenMeds = new Set();
+let syncTimeout = null;
+let selectedTriggerCat = null;
+let selectedTriggerSub = null;
+
+const MEDICINES = [
+  { id: 'flutiform', en: 'Flutiform', ja: '\u30d5\u30eb\u30c6\u30a3\u30d5\u30a9\u30fc\u30e0', unit: 'puffs', max: 4, color: '#e8736c', amPm: true },
+  { id: 'pulmicort', en: 'Pulmicort 200\u00b5g Turbuhaler', ja: '\u30d1\u30eb\u30df\u30b3\u30fc\u30c8 200\u00b5g \u30bf\u30fc\u30d3\u30e5\u30d8\u30a4\u30e9\u30fc', unit: 'puffs', max: 2, color: '#5da9e9', amPm: true },
+  { id: 'spiriva', en: 'Spiriva 2.5\u00b5g Respimat LAMA', ja: '\u30b9\u30d4\u30ea\u30fc\u30d0 2.5\u00b5g \u30ec\u30b9\u30d4\u30de\u30c3\u30c8 LAMA', unit: 'puffs', max: 4, color: '#4db6ac', amPm: true },
+  { id: 'montelukast', en: 'Montelukast 10mg', ja: '\u30e2\u30f3\u30c6\u30eb\u30ab\u30b9\u30c8 10mg', unit: 'tab', max: 1, color: '#f5a623', amPm: false },
+  { id: 'theophylline', en: 'Theophylline 200mg', ja: '\u30c6\u30aa\u30d5\u30a3\u30ea\u30f3 200mg', unit: 'tab', max: 1, color: '#9b59b6', amPm: false },
+  { id: 'dextromethorphan', en: 'Dextromethorphan 15mg', ja: '\u30c7\u30ad\u30b9\u30c8\u30ed\u30e1\u30c8\u30eb\u30d5\u30a1\u30f3 15mg', unit: 'tab', max: 1, color: '#8d9a5b', amPm: false },
+  { id: 'bromhexine', en: 'Bromhexine 4mg', ja: '\u30d6\u30ed\u30e0\u30d8\u30ad\u30b7\u30f3 4mg', unit: 'tab', max: 1, color: '#e57f9a', amPm: false }
+];
+
+const SYMPTOMS = [
+  { id: 'chestPressure', en: 'Chest pressure', ja: '\u80f8\u306e\u5727\u8feb\u611f', type: 'cycle', values: ['none', 'light', 'medium', 'heavy'], indicator: 'asthma' },
+  { id: 'sinusPain', en: 'Sinus pain', ja: '\u526f\u9f3b\u8154\u306e\u75db\u307f', type: 'toggle', indicator: 'cold' },
+  { id: 'runnyNose', en: 'Runny nose', ja: '\u9f3b\u6c34', type: 'cycle', values: ['none', 'thick & chunky', 'light & flowy'], indicator: 'both' },
+  { id: 'phlegmQuality', en: 'Phlegm', ja: '\u75f0', type: 'cycle', values: ['none', 'light & flowy', 'thick & chunky'], indicator: null },
+  { id: 'cough', en: 'Cough', ja: '\u54b3', type: 'cycle', values: ['none', 'shallow high-freq', 'deep chest low-freq'], indicator: 'both' },
+  { id: 'wheezing', en: 'Wheezing', ja: '\u559c\u9e23', type: 'toggle', indicator: 'asthma' },
+  { id: 'droopyEyes', en: 'Droopy eyes', ja: '\u76ee\u306e\u91cd\u3055', type: 'toggle', indicator: 'cold' },
+  { id: 'shortnessOfBreath', en: 'Shortness of breath', ja: '\u606f\u5207\u308c', type: 'toggle', indicator: 'asthma' },
+  { id: 'drowningLungs', en: 'Drowning lungs', ja: '\u6eba\u308c\u308b\u611f\u899a', type: 'toggle', indicator: 'asthma' },
+  { id: 'metallicTaste', en: 'Metallic taste', ja: '\u91d1\u5c5e\u5473', type: 'toggle', indicator: 'asthma' },
+  { id: 'smellFromMouth', en: 'Smell from mouth', ja: '\u53e3\u81ed', type: 'toggle', indicator: null }
+];
+
+const TRIGGER_CATS = [
+  { id: 'smoke', icon: '\uD83D\uDD25', en: 'Smoke', ja: '\u7159',
+    subs: [
+      { id: 'campfire', en: 'Campfire', ja: '\u711a\u304d\u706b' },
+      { id: 'cooking', en: 'Cooking', ja: '\u6599\u7406' },
+      { id: 'cigarettes', en: 'Cigarettes', ja: '\u30bf\u30d0\u30b3' },
+      { id: 'farm', en: 'Farm burning', ja: '\u91ce\u713c\u304d' },
+      { id: 'exhaust', en: 'Exhaust', ja: '\u6392\u6c17\u30ac\u30b9' }
+    ]},
+  { id: 'chemicals', icon: '\uD83E\uDDEA', en: 'Chemicals', ja: '\u5316\u5b66\u7269\u8cea',
+    subs: [
+      { id: 'varnish', en: 'Varnish/Paint', ja: '\u30cb\u30b9/\u5857\u6599' },
+      { id: 'perfume', en: 'Perfume', ja: '\u9999\u6c34' },
+      { id: 'cleaner', en: 'Cleaner', ja: '\u6d17\u5264' }
+    ]},
+  { id: 'virus', icon: '\uD83E\uDDA0', en: 'Virus', ja: '\u30a6\u30a4\u30eb\u30b9', subs: [] },
+  { id: 'other', icon: '\u2753', en: 'Other', ja: '\u305d\u306e\u4ed6', subs: [] }
+];
+
+const I18N = {
+  en: {
+    app_title: 'Asthma Tracker', nav_dashboard: 'Dashboard', nav_log: 'Log',
+    nav_calendar: 'Calendar', nav_data: 'Data', nav_settings: 'Settings',
+    med_section_title: 'Medicines', symptom_section_title: 'Symptoms',
+    trigger_section_title: 'Triggers', severity: 'Severity', energy: 'Energy',
+    no_symptoms: '\u2713 No symptoms today', cold: 'Cold', asthma: 'Asthma',
+    likely_cold: 'Likely cold', mixed: 'Mixed / Unclear', likely_asthma: 'Likely asthma',
+    am: 'AM', pm: 'PM', skip: 'Skip', skipped: 'Skipped',
+    notes_placeholder: 'Notes (optional)...', add_trigger: '+ Add Trigger',
+    chart_title: 'Medicine & Symptoms', days_since_trigger: 'Days since trigger',
+    healthy_streak: 'Healthy streak', days_in_cycle: 'Days in cycle',
+    healthy_days_summary: '{healthy} healthy / {total} days', export_csv: 'Export CSV',
+    medicine: 'Medicine', symptoms: 'Symptoms', triggers: 'Triggers', timeline: 'Timeline',
+    date: 'Date', dose: 'Dose', notes: 'Notes', time: 'Time',
+    category: 'Category', subcategory: 'Sub', event: 'Event', details: 'Details',
+    peak_flow: 'Peak Flow', personal_best: 'Personal Best PEF',
+    pf_desc: 'For zone calculation (L/min)', language: 'Language',
+    lang_desc: 'English / Japanese', show_pf: 'Show peak flow input',
+    firebase_url: 'Firebase URL', fb_desc: 'Database connection',
+    save_fb: 'Save Firebase URL', manual_sync: 'Manual Sync',
+    sync_desc: 'Force sync with Firebase', sync_now: 'Sync Now',
+    clear_data: 'Clear Local Data', clear_desc: 'Remove all local data',
+    clear_btn: 'Clear', synced: 'Synced', syncing: 'Syncing...',
+    sync_error: 'Sync error', not_configured: 'Not configured',
+    saved: 'Saved!', cleared: 'Local data cleared',
+    confirm_clear: 'Clear all local data? This cannot be undone.',
+    symptom_line: 'Symptom severity', energy_line: 'Energy level'
+  },
+  ja: {
+    app_title: '\u559c\u606f\u30c8\u30e9\u30c3\u30ab\u30fc', nav_dashboard: '\u30c0\u30c3\u30b7\u30e5\u30dc\u30fc\u30c9',
+    nav_log: '\u8a18\u9332', nav_calendar: '\u30ab\u30ec\u30f3\u30c0\u30fc',
+    nav_data: '\u30c7\u30fc\u30bf', nav_settings: '\u8a2d\u5b9a',
+    med_section_title: '\u85ac', symptom_section_title: '\u75c7\u72b6',
+    trigger_section_title: '\u30c8\u30ea\u30ac\u30fc', severity: '\u91cd\u75c7\u5ea6',
+    energy: '\u30a8\u30cd\u30eb\u30ae\u30fc',
+    no_symptoms: '\u2713 \u4eca\u65e5\u306f\u75c7\u72b6\u306a\u3057',
+    cold: '\u98a8\u90aa', asthma: '\u559c\u606f',
+    likely_cold: '\u98a8\u90aa\u306e\u53ef\u80fd\u6027', mixed: '\u6df7\u5408 / \u4e0d\u660e',
+    likely_asthma: '\u559c\u606f\u306e\u53ef\u80fd\u6027',
+    am: '\u671d', pm: '\u591c', skip: '\u30b9\u30ad\u30c3\u30d7',
+    skipped: '\u30b9\u30ad\u30c3\u30d7\u6e08',
+    notes_placeholder: '\u30e1\u30e2\uff08\u4efb\u610f\uff09...',
+    add_trigger: '+ \u30c8\u30ea\u30ac\u30fc\u8ffd\u52a0',
+    chart_title: '\u85ac\u3068\u75c7\u72b6', days_since_trigger: '\u30c8\u30ea\u30ac\u30fc\u304b\u3089\u306e\u65e5\u6570',
+    healthy_streak: '\u5065\u5eb7\u65e5\u9023\u7d9a', days_in_cycle: '\u30b5\u30a4\u30af\u30eb\u65e5\u6570',
+    healthy_days_summary: '{healthy} \u5065\u5eb7\u65e5 / {total} \u65e5',
+    export_csv: 'CSV\u51fa\u529b', medicine: '\u85ac', symptoms: '\u75c7\u72b6',
+    triggers: '\u30c8\u30ea\u30ac\u30fc', timeline: '\u30bf\u30a4\u30e0\u30e9\u30a4\u30f3',
+    date: '\u65e5\u4ed8', dose: '\u7528\u91cf', notes: '\u30e1\u30e2',
+    time: '\u6642\u9593', category: '\u30ab\u30c6\u30b4\u30ea', subcategory: '\u30b5\u30d6',
+    event: '\u30a4\u30d9\u30f3\u30c8', details: '\u8a73\u7d30',
+    peak_flow: '\u30d4\u30fc\u30af\u30d5\u30ed\u30fc', personal_best: '\u81ea\u5df1\u30d9\u30b9\u30c8PEF',
+    pf_desc: '\u30be\u30fc\u30f3\u8a08\u7b97\u7528 (L/min)', language: '\u8a00\u8a9e',
+    lang_desc: '\u82f1\u8a9e / \u65e5\u672c\u8a9e', show_pf: '\u30d4\u30fc\u30af\u30d5\u30ed\u30fc\u5165\u529b\u3092\u8868\u793a',
+    firebase_url: 'Firebase URL', fb_desc: '\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u63a5\u7d9a',
+    save_fb: 'Firebase URL\u3092\u4fdd\u5b58', manual_sync: '\u624b\u52d5\u540c\u671f',
+    sync_desc: 'Firebase\u3068\u5f37\u5236\u540c\u671f', sync_now: '\u4eca\u3059\u3050\u540c\u671f',
+    clear_data: '\u30ed\u30fc\u30ab\u30eb\u30c7\u30fc\u30bf\u6d88\u53bb',
+    clear_desc: '\u3059\u3079\u3066\u306e\u30ed\u30fc\u30ab\u30eb\u30c7\u30fc\u30bf\u3092\u524a\u9664',
+    clear_btn: '\u6d88\u53bb', synced: '\u540c\u671f\u6e08', syncing: '\u540c\u671f\u4e2d...',
+    sync_error: '\u540c\u671f\u30a8\u30e9\u30fc', not_configured: '\u672a\u8a2d\u5b9a',
+    saved: '\u4fdd\u5b58\u3057\u307e\u3057\u305f\uff01',
+    cleared: '\u30ed\u30fc\u30ab\u30eb\u30c7\u30fc\u30bf\u3092\u6d88\u53bb\u3057\u307e\u3057\u305f',
+    confirm_clear: '\u3059\u3079\u3066\u306e\u30ed\u30fc\u30ab\u30eb\u30c7\u30fc\u30bf\u3092\u6d88\u53bb\u3057\u307e\u3059\u304b\uff1f\u5143\u306b\u623b\u305b\u307e\u305b\u3093\u3002',
+    symptom_line: '\u75c7\u72b6\u91cd\u75c7\u5ea6', energy_line: '\u30a8\u30cd\u30eb\u30ae\u30fc\u30ec\u30d9\u30eb'
+  }
+};
+
+function t(key) { return (I18N[currentLang] || I18N.en)[key] || I18N.en[key] || key; }
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { days: {}, regimen: { current: {} }, settings: {} }; }
+  catch(e) { return { days: {}, regimen: { current: {} }, settings: {} }; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  debouncedSync();
+}
+
+function getDayData(data, dateStr) {
+  if (!data.days[dateStr]) {
+    data.days[dateStr] = { medicine: {}, symptoms: { severity: 0, energy: 100 }, triggers: [], peakFlow: null };
+  }
+  return data.days[dateStr];
+}
+
+function ensureTodayMedicine(data) {
+  const today = todayStr();
+  const day = getDayData(data, today);
+  if (!day.medicine || Object.keys(day.medicine).length === 0) {
+    const reg = data.regimen && data.regimen.current ? data.regimen.current : {};
+    day.medicine = {};
+    MEDICINES.forEach(m => {
+      if (m.amPm) {
+        day.medicine[m.id + '_am'] = reg[m.id + '_am'] || 0;
+        day.medicine[m.id + '_pm'] = reg[m.id + '_pm'] || 0;
+      } else {
+        day.medicine[m.id] = reg[m.id] || 0;
+      }
+    });
+  }
+  return day;
+}
+
+function updateRegimen(data) {
+  const today = todayStr();
+  const day = getDayData(data, today);
+  if (!data.regimen) data.regimen = {};
+  data.regimen.current = Object.assign({}, day.medicine, { updatedAt: today });
+}
+
+function getPreviousDayMedicine(data) {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const yest = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  return (data.days[yest] && data.days[yest].medicine) || (data.regimen && data.regimen.current) || {};
+}
+
+function debouncedSync() {
+  if (syncTimeout) clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(() => syncToFirebase(), 2000);
+}
+
+async function syncToFirebase() {
+  const data = loadData();
+  if (!FIREBASE_URL) return;
+  setSyncStatus('syncing');
+  try {
+    const resp = await fetch(FIREBASE_URL + '/' + SECRET_PATH + '.json', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days: data.days, regimen: data.regimen, settings: data.settings })
+    });
+    if (!resp.ok) throw new Error('Sync failed');
+    setSyncStatus('synced');
+  } catch(e) { console.error('Sync error:', e); setSyncStatus('error'); }
+}
+
+async function syncFromFirebase() {
+  if (!FIREBASE_URL) return;
+  setSyncStatus('syncing');
+  try {
+    const resp = await fetch(FIREBASE_URL + '/' + SECRET_PATH + '.json');
+    if (!resp.ok) throw new Error('Fetch failed');
+    const remote = await resp.json();
+    if (remote) {
+      const local = loadData();
+      const today = todayStr();
+      if (remote.days) {
+        Object.keys(remote.days).forEach(dateStr => {
+          if (dateStr !== today || !local.days[today]) local.days[dateStr] = remote.days[dateStr];
+        });
+      }
+      if (remote.regimen) local.regimen = remote.regimen;
+      if (remote.settings) local.settings = Object.assign(local.settings || {}, remote.settings);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(local));
+    }
+    setSyncStatus('synced');
+  } catch(e) { console.error('Sync error:', e); setSyncStatus('error'); }
+}
+
+function setSyncStatus(status) {
+  const dots = document.querySelectorAll('.sync-dot');
+  const texts = [document.getElementById('sync-text'), document.getElementById('settings-sync-text')];
+  dots.forEach(d => { d.className = 'sync-dot'; if (status === 'syncing') d.classList.add('syncing'); if (status === 'error') d.classList.add('error'); });
+  const label = status === 'syncing' ? t('syncing') : status === 'error' ? t('sync_error') : FIREBASE_URL ? t('synced') : t('not_configured');
+  texts.forEach(el => { if (el) el.textContent = label; });
+}
+
+function calcColdAsthma(symptoms) {
+  let cold = 0, asthma = 0;
+  if (symptoms.sinusPain) cold++;
+  if (symptoms.runnyNose === 'thick & chunky') cold++;
+  if (symptoms.droopyEyes) cold++;
+  if (symptoms.cough === 'shallow high-freq') cold++;
+  if (symptoms.wheezing) asthma++;
+  if (symptoms.chestPressure === 'medium' || symptoms.chestPressure === 'heavy') asthma++;
+  if (symptoms.shortnessOfBreath) asthma++;
+  if (symptoms.drowningLungs) asthma++;
+  if (symptoms.metallicTaste) asthma++;
+  if (symptoms.cough === 'deep chest low-freq') asthma++;
+  const total = cold + asthma;
+  if (total === 0) return { score: 50, label: '' };
+  const pct = (asthma / total) * 100;
+  let label = t('mixed');
+  if (pct < 35) label = t('likely_cold');
+  else if (pct > 65) label = t('likely_asthma');
+  return { score: pct, label, cold, asthma };
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'dashboard') renderDashboard();
+    if (btn.dataset.tab === 'log') renderLog();
+    if (btn.dataset.tab === 'calendar') renderCalendar();
+    if (btn.dataset.tab === 'data') renderDataTab();
+  });
+});
+
+function renderLog() {
+  const data = loadData();
+  const day = ensureTodayMedicine(data);
+  saveData(data);
+  renderMedicineCards(data, day);
+  renderSymptomInputs(data, day);
+  renderTriggerSection(data, day);
+  renderPeakFlow(data, day);
+  document.getElementById('med-notes').value = day.medicine.notes || '';
+}
+
+function renderMedicineCards(data, day) {
+  const container = document.getElementById('medicine-list');
+  const prev = getPreviousDayMedicine(data);
+  let html = '';
+  MEDICINES.forEach(m => {
+    const name = m[currentLang] || m.en;
+    if (m.amPm) {
+      const amVal = day.medicine[m.id + '_am'] || 0;
+      const pmVal = day.medicine[m.id + '_pm'] || 0;
+      const prevAm = prev[m.id + '_am'] || 0;
+      const prevPm = prev[m.id + '_pm'] || 0;
+      const changed = (amVal !== prevAm || pmVal !== prevPm);
+      html += '<div class="med-card' + (changed ? ' changed' : '') + '" style="border-left-color:' + m.color + ';">';
+      html += '<div class="med-header"><div class="med-name"><span class="med-color-dot" style="background:' + m.color + ';"></span>' + name + ' <span class="med-unit">(' + m.unit + ')</span></div></div>';
+      html += '<div class="med-doses">';
+      html += '<div class="dose-group"><span class="dose-label">' + t('am') + '</span>';
+      html += '<div class="stepper"><button onclick="adjustDose(\'' + m.id + '_am\',-1,' + m.max + ')" ' + (amVal <= 0 ? 'disabled' : '') + '>&minus;</button>';
+      html += '<span class="dose-value">' + amVal + '</span>';
+      html += '<button onclick="adjustDose(\'' + m.id + '_am\',1,' + m.max + ')" ' + (amVal >= m.max ? 'disabled' : '') + '>+</button></div></div>';
+      html += '<div class="dose-group"><span class="dose-label">' + t('pm') + '</span>';
+      html += '<div class="stepper"><button onclick="adjustDose(\'' + m.id + '_pm\',-1,' + m.max + ')" ' + (pmVal <= 0 ? 'disabled' : '') + '>&minus;</button>';
+      html += '<span class="dose-value">' + pmVal + '</span>';
+      html += '<button onclick="adjustDose(\'' + m.id + '_pm\',1,' + m.max + ')" ' + (pmVal >= m.max ? 'disabled' : '') + '>+</button></div></div>';
+      html += '</div></div>';
+    } else {
+      const val = day.medicine[m.id] || 0;
+      const prevVal = prev[m.id] || 0;
+      const changed = (val !== prevVal);
+      html += '<div class="med-card' + (changed ? ' changed' : '') + '" style="border-left-color:' + m.color + ';">';
+      html += '<div class="med-header"><div class="med-name"><span class="med-color-dot" style="background:' + m.color + ';"></span>' + name + ' <span class="med-unit">(' + m.unit + ')</span></div></div>';
+      html += '<div class="med-doses">';
+      html += '<div class="dose-group"><span class="dose-label">' + t('dose') + '</span>';
+      html += '<div class="stepper"><button onclick="adjustDose(\'' + m.id + '\',-1,' + m.max + ')" ' + (val <= 0 ? 'disabled' : '') + '>&minus;</button>';
+      html += '<span class="dose-value">' + val + '</span>';
+      html += '<button onclick="adjustDose(\'' + m.id + '\',1,' + m.max + ')" ' + (val >= m.max ? 'disabled' : '') + '>+</button></div></div>';
+      html += '</div></div>';
+    }
+  });
+  container.innerHTML = html;
+}
+
+function adjustDose(key, delta, max) {
+  const data = loadData();
+  const day = getDayData(data, todayStr());
+  if (!day.medicine) day.medicine = {};
+  day.medicine[key] = Math.max(0, Math.min(max, (day.medicine[key] || 0) + delta));
+  updateRegimen(data);
+  saveData(data);
+  renderLog();
+}
+
+function renderSymptomInputs(data, day) {
+  const sev = day.symptoms ? day.symptoms.severity || 0 : 0;
+  const energy = day.symptoms ? (day.symptoms.energy != null ? day.symptoms.energy : 100) : 100;
+  document.getElementById('severity-slider').value = sev;
+  document.getElementById('severity-value').textContent = sev;
+  document.getElementById('severity-value').style.color = sev <= 3 ? 'var(--success)' : sev <= 6 ? 'var(--warning)' : 'var(--danger)';
+  document.getElementById('energy-slider').value = energy;
+  document.getElementById('energy-value').textContent = energy + '%';
+  const noBanner = document.getElementById('no-symptoms-banner');
+  const chipsContainer = document.getElementById('symptom-chips-container');
+  if (sev === 0) {
+    noBanner.style.display = 'block'; noBanner.textContent = t('no_symptoms');
+    chipsContainer.style.display = 'none';
+  } else {
+    noBanner.style.display = 'none'; chipsContainer.style.display = 'block';
+  }
+  const chipsEl = document.getElementById('symptom-chips');
+  let chipHtml = '';
+  SYMPTOMS.forEach(s => {
+    const name = s[currentLang] || s.en;
+    const val = day.symptoms ? day.symptoms[s.id] : (s.type === 'toggle' ? false : 'none');
+    let indCls = s.indicator === 'cold' ? 'cold-indicator' : s.indicator === 'asthma' ? 'asthma-indicator' : '';
+    if (s.type === 'toggle') {
+      chipHtml += '<div class="symptom-chip ' + indCls + (val ? ' active' : '') + '" onclick="toggleSymptom(\'' + s.id + '\')"><span class="chip-label">' + name + '</span></div>';
+    } else {
+      const valStr = val || 'none';
+      chipHtml += '<div class="symptom-chip ' + indCls + (valStr !== 'none' ? ' active' : '') + '" onclick="cycleSymptom(\'' + s.id + '\')"><span class="chip-label">' + name + '</span>';
+      if (valStr !== 'none') chipHtml += '<span class="chip-value">' + valStr + '</span>';
+      chipHtml += '</div>';
+    }
+  });
+  chipsEl.innerHTML = chipHtml;
+  updateCAGauge(day.symptoms || {});
+}
+
+function toggleSymptom(id) {
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.symptoms) day.symptoms = { severity: 0, energy: 100 };
+  day.symptoms[id] = !day.symptoms[id]; day.symptoms.loggedAt = new Date().toISOString();
+  saveData(data); renderSymptomInputs(data, day);
+}
+
+function cycleSymptom(id) {
+  const sym = SYMPTOMS.find(s => s.id === id); if (!sym) return;
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.symptoms) day.symptoms = { severity: 0, energy: 100 };
+  const cur = day.symptoms[id] || 'none';
+  const idx = sym.values.indexOf(cur);
+  day.symptoms[id] = sym.values[(idx + 1) % sym.values.length];
+  day.symptoms.loggedAt = new Date().toISOString();
+  saveData(data); renderSymptomInputs(data, day);
+}
+
+function updateCAGauge(symptoms) {
+  const ca = calcColdAsthma(symptoms);
+  const has = (symptoms.severity || 0) > 0;
+  const gaugeLog = document.getElementById('ca-gauge-log');
+  if (has && ca.label) {
+    gaugeLog.style.display = 'block';
+    document.getElementById('ca-indicator').style.left = ca.score + '%';
+    document.getElementById('ca-result').textContent = ca.label;
+    document.getElementById('ca-cold-label').textContent = t('cold');
+    document.getElementById('ca-asthma-label').textContent = t('asthma');
+  } else { gaugeLog.style.display = 'none'; }
+  const gaugeDash = document.getElementById('dashboard-ca-gauge');
+  if (has && ca.label) {
+    gaugeDash.style.display = 'block';
+    document.getElementById('ca-indicator-dash').style.left = ca.score + '%';
+    document.getElementById('ca-result-dash').textContent = ca.label;
+    document.getElementById('ca-cold-label-dash').textContent = t('cold');
+    document.getElementById('ca-asthma-label-dash').textContent = t('asthma');
+  } else { gaugeDash.style.display = 'none'; }
+}
+
+document.getElementById('severity-slider').addEventListener('input', function() {
+  const val = parseInt(this.value);
+  document.getElementById('severity-value').textContent = val;
+  document.getElementById('severity-value').style.color = val <= 3 ? 'var(--success)' : val <= 6 ? 'var(--warning)' : 'var(--danger)';
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.symptoms) day.symptoms = {};
+  day.symptoms.severity = val; day.symptoms.loggedAt = new Date().toISOString();
+  saveData(data); renderSymptomInputs(data, day);
+});
+
+document.getElementById('energy-slider').addEventListener('input', function() {
+  const val = parseInt(this.value);
+  document.getElementById('energy-value').textContent = val + '%';
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.symptoms) day.symptoms = {};
+  day.symptoms.energy = val; day.symptoms.loggedAt = new Date().toISOString();
+  saveData(data);
+});
+
+document.getElementById('med-notes').addEventListener('input', function() {
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.medicine) day.medicine = {};
+  day.medicine.notes = this.value; saveData(data);
+});
+
+function renderTriggerSection(data, day) {
+  const catsEl = document.getElementById('trigger-cats');
+  let catHtml = '';
+  TRIGGER_CATS.forEach(cat => {
+    const name = cat[currentLang] || cat.en;
+    catHtml += '<button class="trigger-cat-btn' + (selectedTriggerCat === cat.id ? ' selected' : '') + '" onclick="selectTriggerCat(\'' + cat.id + '\')">' + cat.icon + ' ' + name + '</button>';
+  });
+  catsEl.innerHTML = catHtml;
+  const subsEl = document.getElementById('trigger-subcats');
+  const addBtn = document.getElementById('add-trigger-btn');
+  if (selectedTriggerCat) {
+    const cat = TRIGGER_CATS.find(c => c.id === selectedTriggerCat);
+    if (cat && cat.subs.length > 0) {
+      let subHtml = '';
+      cat.subs.forEach(sub => {
+        const name = sub[currentLang] || sub.en;
+        subHtml += '<button class="trigger-sub-btn' + (selectedTriggerSub === sub.id ? ' selected' : '') + '" onclick="selectTriggerSub(\'' + sub.id + '\')">' + name + '</button>';
+      });
+      subsEl.innerHTML = subHtml; subsEl.style.display = 'flex';
+    } else { subsEl.style.display = 'none'; selectedTriggerSub = null; }
+    addBtn.style.display = 'block'; addBtn.textContent = t('add_trigger');
+  } else { subsEl.style.display = 'none'; addBtn.style.display = 'none'; }
+  const listEl = document.getElementById('trigger-list');
+  const triggers = day.triggers || [];
+  let listHtml = '';
+  triggers.forEach((tr, i) => {
+    const cat = TRIGGER_CATS.find(c => c.id === tr.category);
+    const catName = cat ? (cat[currentLang] || cat.en) : tr.category;
+    let subName = '';
+    if (tr.subcategory && cat) {
+      const sub = cat.subs.find(s => s.id === tr.subcategory);
+      subName = sub ? (' \u2192 ' + (sub[currentLang] || sub.en)) : '';
+    }
+    const timeStr = tr.time ? new Date(tr.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+    listHtml += '<div class="trigger-item"><span>' + (cat ? cat.icon : '') + ' ' + catName + subName + (timeStr ? ' (' + timeStr + ')' : '') + '</span>';
+    listHtml += '<button class="remove-btn" onclick="removeTrigger(' + i + ')">&times;</button></div>';
+  });
+  listEl.innerHTML = listHtml;
+}
+
+function selectTriggerCat(catId) {
+  selectedTriggerCat = selectedTriggerCat === catId ? null : catId;
+  selectedTriggerSub = null;
+  const data = loadData(); renderTriggerSection(data, getDayData(data, todayStr()));
+}
+function selectTriggerSub(subId) {
+  selectedTriggerSub = selectedTriggerSub === subId ? null : subId;
+  const data = loadData(); renderTriggerSection(data, getDayData(data, todayStr()));
+}
+
+document.getElementById('add-trigger-btn').addEventListener('click', function() {
+  if (!selectedTriggerCat) return;
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (!day.triggers) day.triggers = [];
+  day.triggers.push({ id: 't_' + Date.now(), category: selectedTriggerCat, subcategory: selectedTriggerSub || null, time: new Date().toISOString(), notes: '' });
+  saveData(data); selectedTriggerCat = null; selectedTriggerSub = null;
+  renderTriggerSection(data, day); showToast(t('saved'));
+});
+
+function removeTrigger(index) {
+  const data = loadData(); const day = getDayData(data, todayStr());
+  if (day.triggers) { day.triggers.splice(index, 1); saveData(data); renderTriggerSection(data, day); }
+}
+
+function renderPeakFlow(data, day) {
+  const section = document.getElementById('peak-flow-section');
+  const settings = data.settings || {};
+  section.classList.toggle('visible', !!settings.peakFlowEnabled);
+  const input = document.getElementById('pf-input');
+  input.value = day.peakFlow || '';
+  input.onchange = function() {
+    const data = loadData(); const day = getDayData(data, todayStr());
+    day.peakFlow = parseInt(this.value) || null;
+    saveData(data); updatePFZone(day.peakFlow, data.settings);
+  };
+  updatePFZone(day.peakFlow, settings);
+}
+
+function updatePFZone(val, settings) {
+  const zoneEl = document.getElementById('pf-zone');
+  if (!val || !settings || !settings.peakFlowBest) { zoneEl.style.display = 'none'; return; }
+  const pct = (val / settings.peakFlowBest) * 100;
+  zoneEl.style.display = 'inline-block';
+  if (pct >= 80) { zoneEl.className = 'pf-zone green'; zoneEl.textContent = 'Green (' + Math.round(pct) + '%)'; }
+  else if (pct >= 50) { zoneEl.className = 'pf-zone yellow'; zoneEl.textContent = 'Yellow (' + Math.round(pct) + '%)'; }
+  else { zoneEl.className = 'pf-zone red'; zoneEl.textContent = 'Red (' + Math.round(pct) + '%)'; }
+}
+
+function renderDashboard() {
+  const data = loadData();
+  renderQuickStats(data);
+  renderChart(data);
+  const dayData = data.days[todayStr()];
+  if (dayData && dayData.symptoms) updateCAGauge(dayData.symptoms);
+}
+
+function renderQuickStats(data) {
+  const today = new Date();
+  const days = data.days || {};
+  const sortedDates = Object.keys(days).sort().reverse();
+  let daysSinceTrigger = '-';
+  for (const d of sortedDates) {
+    if (days[d].triggers && days[d].triggers.length > 0) {
+      daysSinceTrigger = Math.floor((today - new Date(d)) / 86400000);
+      break;
+    }
+  }
+  let healthyStreak = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const ds = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const dd = days[ds];
+    if (!dd) { if (i === 0) { healthyStreak++; continue; } else break; }
+    if (dd.symptoms && dd.symptoms.severity > 0) break;
+    healthyStreak++;
+  }
+  let cycleLen = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const ds = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const dd = days[ds];
+    if (dd && dd.symptoms && dd.symptoms.severity > 0) cycleLen++;
+    else if (i > 0) break;
+  }
+  document.getElementById('stat-since-trigger').textContent = daysSinceTrigger;
+  document.getElementById('stat-healthy').textContent = healthyStreak;
+  document.getElementById('stat-cycle').textContent = cycleLen;
+  document.getElementById('stat-since-trigger-label').textContent = t('days_since_trigger');
+  document.getElementById('stat-healthy-label').textContent = t('healthy_streak');
+  document.getElementById('stat-cycle-label').textContent = t('days_in_cycle');
+}
+
+function renderChart(data) {
+  const barsEl = document.getElementById('chart-bars');
+  const svgEl = document.getElementById('chart-svg');
+  const legendEl = document.getElementById('chart-legend');
+  document.getElementById('chart-title').textContent = t('chart_title');
+  const today = new Date();
+  const dates = [];
+  for (let i = chartRange - 1; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    dates.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'));
+  }
+  let maxDose = 1;
+  dates.forEach(ds => {
+    const dd = data.days[ds];
+    if (dd && dd.medicine) {
+      let total = 0;
+      MEDICINES.forEach(m => {
+        if (hiddenMeds.has(m.id)) return;
+        if (m.amPm) total += (dd.medicine[m.id + '_am'] || 0) + (dd.medicine[m.id + '_pm'] || 0);
+        else total += (dd.medicine[m.id] || 0);
+      });
+      if (total > maxDose) maxDose = total;
+    }
+  });
+  const barH = 170;
+  let barsHtml = '';
+  const points = [], energyPoints = [];
+  dates.forEach((ds, idx) => {
+    const dd = data.days[ds];
+    const dayLabel = ds.slice(5);
+    let stackHtml = '';
+    MEDICINES.forEach(m => {
+      if (hiddenMeds.has(m.id)) return;
+      let dose = 0;
+      if (dd && dd.medicine) {
+        if (m.amPm) dose = (dd.medicine[m.id + '_am'] || 0) + (dd.medicine[m.id + '_pm'] || 0);
+        else dose = dd.medicine[m.id] || 0;
+      }
+      if (dose > 0) {
+        const h = (dose / maxDose) * barH;
+        stackHtml += '<div class="bar-segment" style="height:' + h + 'px; background:' + m.color + ';"></div>';
+      }
+    });
+    let triggerHtml = dd && dd.triggers && dd.triggers.length > 0 ? '<div class="trigger-marker">\uD83D\uDCA5</div>' : '';
+    points.push(dd && dd.symptoms ? (dd.symptoms.severity || 0) : 0);
+    energyPoints.push(dd && dd.symptoms ? (dd.symptoms.energy != null ? dd.symptoms.energy : 100) : 100);
+    barsHtml += '<div class="chart-day">' + triggerHtml;
+    barsHtml += '<div class="bar-stack" onclick="showBarTooltip(event,\'' + ds + '\')" style="height:' + barH + 'px; justify-content:flex-end; display:flex; flex-direction:column-reverse;">';
+    barsHtml += stackHtml + '</div>';
+    barsHtml += '<div class="chart-date-label">' + dayLabel + '</div></div>';
+  });
+  barsEl.innerHTML = barsHtml;
+  const w = barsEl.scrollWidth || barsEl.offsetWidth || 400;
+  const h = 200;
+  svgEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  svgEl.style.width = w + 'px';
+  const step = w / Math.max(dates.length - 1, 1);
+  let pathD = '', areaD = '';
+  points.forEach((sev, i) => {
+    const x = i * step + step / 2;
+    const y = h - (sev / 10) * (h - 20) - 10;
+    if (i === 0) { pathD += 'M' + x + ',' + y; areaD += 'M' + x + ',' + h + ' L' + x + ',' + y; }
+    else { pathD += ' L' + x + ',' + y; areaD += ' L' + x + ',' + y; }
+  });
+  areaD += ' L' + ((points.length - 1) * step + step / 2) + ',' + h + ' Z';
+  let energyD = '';
+  energyPoints.forEach((eng, i) => {
+    const x = i * step + step / 2;
+    const y = h - (eng / 100) * (h - 20) - 10;
+    if (i === 0) energyD += 'M' + x + ',' + y; else energyD += ' L' + x + ',' + y;
+  });
+  svgEl.innerHTML = '<defs><linearGradient id="sevGrad" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#38a169" stop-opacity="0.1"/><stop offset="50%" stop-color="#d69e2e" stop-opacity="0.2"/><stop offset="100%" stop-color="#e53e3e" stop-opacity="0.3"/></linearGradient></defs>' +
+    '<path d="' + areaD + '" fill="url(#sevGrad)"/>' +
+    '<path d="' + pathD + '" fill="none" stroke="#e53e3e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="' + energyD + '" fill="none" stroke="#a0aec0" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round"/>';
+  let dotsHtml = '';
+  points.forEach((sev, i) => {
+    if (sev > 0) {
+      const x = i * step + step / 2; const y = h - (sev / 10) * (h - 20) - 10;
+      dotsHtml += '<circle cx="' + x + '" cy="' + y + '" r="3" fill="#e53e3e"/>';
+    }
+  });
+  svgEl.innerHTML += dotsHtml;
+  let legHtml = '';
+  MEDICINES.forEach(m => {
+    legHtml += '<div class="legend-item' + (hiddenMeds.has(m.id) ? ' hidden' : '') + '" onclick="toggleLegend(\'' + m.id + '\')"><div class="legend-dot" style="background:' + m.color + ';"></div>' + (m[currentLang] || m.en) + '</div>';
+  });
+  legHtml += '<div class="legend-item"><div class="legend-dot" style="background:#e53e3e;"></div>' + t('symptom_line') + '</div>';
+  legHtml += '<div class="legend-item"><div class="legend-dot" style="background:transparent; border: 1px dashed #a0aec0;"></div>' + t('energy_line') + '</div>';
+  legendEl.innerHTML = legHtml;
+}
+
+function toggleLegend(medId) {
+  if (hiddenMeds.has(medId)) hiddenMeds.delete(medId); else hiddenMeds.add(medId);
+  renderDashboard();
+}
+
+function showBarTooltip(event, dateStr) {
+  const data = loadData(); const dd = data.days[dateStr];
+  if (!dd || !dd.medicine) return;
+  const tooltip = document.getElementById('bar-tooltip');
+  let lines = [dateStr];
+  MEDICINES.forEach(m => {
+    const name = m[currentLang] || m.en;
+    if (m.amPm) {
+      const am = dd.medicine[m.id + '_am'] || 0, pm = dd.medicine[m.id + '_pm'] || 0;
+      if (am > 0 || pm > 0) lines.push(name + ': ' + am + ' ' + t('am') + ' + ' + pm + ' ' + t('pm'));
+    } else {
+      const val = dd.medicine[m.id] || 0;
+      if (val > 0) lines.push(name + ': ' + val);
+    }
+  });
+  if (dd.symptoms) {
+    lines.push(t('severity') + ': ' + (dd.symptoms.severity || 0) + '/10');
+    lines.push(t('energy') + ': ' + (dd.symptoms.energy != null ? dd.symptoms.energy : 100) + '%');
+  }
+  tooltip.innerHTML = lines.join('<br>');
+  tooltip.classList.add('visible');
+  tooltip.style.left = Math.min(event.clientX + 10, window.innerWidth - 220) + 'px';
+  tooltip.style.top = (event.clientY - 10) + 'px';
+  setTimeout(() => tooltip.classList.remove('visible'), 3000);
+}
+
+document.querySelectorAll('.range-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    chartRange = parseInt(this.dataset.range);
+    renderDashboard();
+  });
+});
+
+function renderCalendar() {
+  const data = loadData();
+  const firstDay = new Date(calYear, calMonth, 1);
+  const lastDay = new Date(calYear, calMonth + 1, 0);
+  const startDow = firstDay.getDay();
+  const monthNames = currentLang === 'ja'
+    ? ['1\u6708','2\u6708','3\u6708','4\u6708','5\u6708','6\u6708','7\u6708','8\u6708','9\u6708','10\u6708','11\u6708','12\u6708']
+    : ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('cal-month-label').textContent = monthNames[calMonth] + ' ' + calYear;
+  const dayHeaders = currentLang === 'ja' ? ['\u65e5','\u6708','\u706b','\u6c34','\u6728','\u91d1','\u571f'] : ['S','M','T','W','T','F','S'];
+  let gridHtml = '';
+  dayHeaders.forEach(d => { gridHtml += '<div class="cal-header">' + d + '</div>'; });
+  for (let i = 0; i < startDow; i++) gridHtml += '<div class="cal-day empty"></div>';
+  const todayDate = todayStr();
+  let healthyDays = 0, totalDays = 0;
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const ds = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const dd = data.days[ds];
+    const isToday = ds === todayDate;
+    const isPast = new Date(ds) <= new Date();
+    let sevClass = 'no-data', triggerIcon = '';
+    if (dd) {
+      totalDays++;
+      const sev = dd.symptoms ? (dd.symptoms.severity || 0) : 0;
+      if (sev === 0) { sevClass = 'sev-0'; healthyDays++; }
+      else if (sev <= 3) { sevClass = 'sev-1'; }
+      else if (sev <= 6) { sevClass = 'sev-2'; }
+      else { sevClass = 'sev-3'; }
+      if (dd.triggers && dd.triggers.length > 0) triggerIcon = '<span class="cal-trigger">\uD83D\uDCA5</span>';
+    } else if (isPast) { totalDays++; healthyDays++; }
+    gridHtml += '<div class="cal-day ' + sevClass + (isToday ? ' today' : '') + '" onclick="calDayClick(\'' + ds + '\')">' + d + triggerIcon + '</div>';
+  }
+  document.getElementById('cal-grid').innerHTML = gridHtml;
+  const summaryText = t('healthy_days_summary').replace('{healthy}', healthyDays).replace('{total}', totalDays);
+  document.getElementById('cal-summary').innerHTML = '<strong>' + summaryText + '</strong>';
+}
+
+function calNav(dir) {
+  calMonth += dir;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+function calDayClick(dateStr) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+  document.querySelector('[data-tab="log"]').classList.add('active');
+  document.getElementById('tab-log').classList.add('active');
+  renderLog();
+}
+
+document.querySelectorAll('.data-tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.data-tab-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active'); activeDataTab = this.dataset.dtab; renderDataTab();
+  });
+});
+
+function renderDataTab() {
+  const data = loadData();
+  const container = document.getElementById('data-table-container');
+  const from = document.getElementById('filter-from').value;
+  const to = document.getElementById('filter-to').value;
+  const filteredDates = Object.keys(data.days || {}).sort().reverse().filter(d => {
+    if (from && d < from) return false; if (to && d > to) return false; return true;
+  });
+  if (activeDataTab === 'medicine') renderMedicineTable(data, filteredDates, container);
+  else if (activeDataTab === 'symptoms') renderSymptomsTable(data, filteredDates, container);
+  else if (activeDataTab === 'triggers') renderTriggersTable(data, filteredDates, container);
+  else if (activeDataTab === 'timeline') renderTimelineTable(data, filteredDates, container);
+}
+
+function renderMedicineTable(data, dates, container) {
+  let html = '<table class="data-table"><thead><tr><th>' + t('date') + '</th>';
+  MEDICINES.forEach(m => {
+    const name = m[currentLang] || m.en;
+    if (m.amPm) html += '<th>' + name + ' ' + t('am') + '</th><th>' + name + ' ' + t('pm') + '</th>';
+    else html += '<th>' + name + '</th>';
+  });
+  html += '<th>' + t('notes') + '</th></tr></thead><tbody>';
+  dates.forEach(ds => {
+    const dd = data.days[ds]; if (!dd || !dd.medicine) return;
+    html += '<tr><td>' + ds + '</td>';
+    MEDICINES.forEach(m => {
+      if (m.amPm) { html += '<td>' + (dd.medicine[m.id + '_am'] || 0) + '</td><td>' + (dd.medicine[m.id + '_pm'] || 0) + '</td>'; }
+      else html += '<td>' + (dd.medicine[m.id] || 0) + '</td>';
+    });
+    html += '<td>' + (dd.medicine.notes || '') + '</td></tr>';
+  });
+  html += '</tbody></table>'; container.innerHTML = html;
+}
+
+function renderSymptomsTable(data, dates, container) {
+  let html = '<table class="data-table"><thead><tr><th>' + t('date') + '</th><th>' + t('severity') + '</th><th>' + t('energy') + '</th>';
+  SYMPTOMS.forEach(s => { html += '<th>' + (s[currentLang] || s.en) + '</th>'; });
+  html += '</tr></thead><tbody>';
+  dates.forEach(ds => {
+    const dd = data.days[ds]; if (!dd || !dd.symptoms) return;
+    html += '<tr><td>' + ds + '</td><td>' + (dd.symptoms.severity || 0) + '</td>';
+    html += '<td>' + (dd.symptoms.energy != null ? dd.symptoms.energy + '%' : '-') + '</td>';
+    SYMPTOMS.forEach(s => {
+      const val = dd.symptoms[s.id];
+      html += '<td>' + (s.type === 'toggle' ? (val ? '\u2713' : '') : (val && val !== 'none' ? val : '')) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>'; container.innerHTML = html;
+}
+
+function renderTriggersTable(data, dates, container) {
+  let html = '<table class="data-table"><thead><tr><th>' + t('date') + '</th><th>' + t('time') + '</th><th>' + t('category') + '</th><th>' + t('subcategory') + '</th><th>' + t('notes') + '</th></tr></thead><tbody>';
+  dates.forEach(ds => {
+    const dd = data.days[ds]; if (!dd || !dd.triggers || dd.triggers.length === 0) return;
+    dd.triggers.forEach(tr => {
+      const cat = TRIGGER_CATS.find(c => c.id === tr.category);
+      const catName = cat ? (cat[currentLang] || cat.en) : tr.category;
+      let subName = '';
+      if (tr.subcategory && cat) { const sub = cat.subs.find(s => s.id === tr.subcategory); subName = sub ? (sub[currentLang] || sub.en) : tr.subcategory; }
+      const timeStr = tr.time ? new Date(tr.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+      html += '<tr><td>' + ds + '</td><td>' + timeStr + '</td><td>' + catName + '</td><td>' + subName + '</td><td>' + (tr.notes || '') + '</td></tr>';
+    });
+  });
+  html += '</tbody></table>'; container.innerHTML = html;
+}
+
+function renderTimelineTable(data, dates, container) {
+  let events = [];
+  dates.forEach(ds => {
+    const dd = data.days[ds]; if (!dd) return;
+    if (dd.triggers && dd.triggers.length > 0) {
+      dd.triggers.forEach(tr => {
+        const cat = TRIGGER_CATS.find(c => c.id === tr.category);
+        events.push({ date: ds, time: tr.time, type: 'trigger', detail: (cat ? cat.icon + ' ' : '') + (cat ? (cat[currentLang] || cat.en) : tr.category) });
+      });
+    }
+    if (dd.symptoms && dd.symptoms.severity > 0) {
+      events.push({ date: ds, time: dd.symptoms.loggedAt || ds, type: 'symptom', detail: t('severity') + ': ' + dd.symptoms.severity + '/10' });
+    }
+  });
+  events.sort((a, b) => (a.time || a.date).localeCompare(b.time || b.date));
+  let html = '<table class="data-table"><thead><tr><th>' + t('date') + '</th><th>' + t('event') + '</th><th>' + t('details') + '</th></tr></thead><tbody>';
+  events.forEach(ev => {
+    const typeLabel = ev.type === 'trigger' ? '\uD83D\uDCA5 ' + t('triggers') : '\uD83E\uDE7A ' + t('symptoms');
+    html += '<tr><td>' + ev.date + '</td><td>' + typeLabel + '</td><td>' + ev.detail + '</td></tr>';
+  });
+  html += '</tbody></table>'; container.innerHTML = html;
+}
+
+document.getElementById('filter-from').addEventListener('change', renderDataTab);
+document.getElementById('filter-to').addEventListener('change', renderDataTab);
+
+function exportCSV() {
+  const data = loadData();
+  const dates = Object.keys(data.days || {}).sort();
+  let csv = 'Date';
+  MEDICINES.forEach(m => {
+    if (m.amPm) csv += ',' + m.en + ' AM,' + m.en + ' PM';
+    else csv += ',' + m.en;
+  });
+  csv += ',Notes,Severity,Energy';
+  SYMPTOMS.forEach(s => csv += ',' + s.en);
+  csv += ',Triggers,Peak Flow\n';
+  dates.forEach(ds => {
+    const dd = data.days[ds]; if (!dd) return;
+    csv += ds;
+    MEDICINES.forEach(m => {
+      if (m.amPm) { csv += ',' + (dd.medicine ? dd.medicine[m.id + '_am'] || 0 : 0); csv += ',' + (dd.medicine ? dd.medicine[m.id + '_pm'] || 0 : 0); }
+      else csv += ',' + (dd.medicine ? dd.medicine[m.id] || 0 : 0);
+    });
+    csv += ',' + (dd.medicine && dd.medicine.notes ? '"' + dd.medicine.notes.replace(/"/g, '""') + '"' : '');
+    csv += ',' + (dd.symptoms ? dd.symptoms.severity || 0 : 0);
+    csv += ',' + (dd.symptoms && dd.symptoms.energy != null ? dd.symptoms.energy : 100);
+    SYMPTOMS.forEach(s => {
+      const val = dd.symptoms ? dd.symptoms[s.id] : '';
+      csv += ',' + (typeof val === 'boolean' ? (val ? 'yes' : 'no') : (val || 'none'));
+    });
+    const trigs = dd.triggers || [];
+    csv += ',"' + trigs.map(tr => tr.category + (tr.subcategory ? '/' + tr.subcategory : '')).join('; ') + '"';
+    csv += ',' + (dd.peakFlow || '');
+    csv += '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'asthma-data-' + todayStr() + '.csv'; a.click();
+  URL.revokeObjectURL(url);
+  showToast(t('export_csv') + ' \u2713');
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  const data = loadData(); if (!data.settings) data.settings = {};
+  data.settings.lang = lang; saveData(data); updateAllText();
+  const activeTab = document.querySelector('.nav-btn.active');
+  if (activeTab) activeTab.click();
+}
+
+function updateAllText() {
+  document.getElementById('app-title').textContent = t('app_title');
+  document.getElementById('med-section-title').textContent = t('med_section_title');
+  document.getElementById('symptom-section-title').textContent = t('symptom_section_title');
+  document.getElementById('trigger-section-title').textContent = t('trigger_section_title');
+  document.getElementById('severity-label').textContent = t('severity');
+  document.getElementById('energy-label').textContent = t('energy');
+  document.getElementById('med-notes').placeholder = t('notes_placeholder');
+  document.getElementById('pf-title').textContent = t('peak_flow');
+  document.getElementById('export-btn').textContent = t('export_csv');
+  document.getElementById('set-lang-label').textContent = t('language');
+  document.getElementById('set-lang-desc').textContent = t('lang_desc');
+  document.getElementById('set-pf-label').textContent = t('peak_flow');
+  document.getElementById('set-pf-desc').textContent = t('show_pf');
+  document.getElementById('set-pf-best-label').textContent = t('personal_best');
+  document.getElementById('set-pf-best-desc').textContent = t('pf_desc');
+  document.getElementById('set-firebase-label').textContent = t('firebase_url');
+  document.getElementById('set-firebase-desc').textContent = t('fb_desc');
+  document.getElementById('save-fb-btn').textContent = t('save_fb');
+  document.getElementById('set-sync-label').textContent = t('manual_sync');
+  document.getElementById('set-sync-desc').textContent = t('sync_desc');
+  document.getElementById('manual-sync-btn').textContent = t('sync_now');
+  document.getElementById('set-clear-label').textContent = t('clear_data');
+  document.getElementById('set-clear-desc').textContent = t('clear_desc');
+  document.getElementById('clear-data-btn').textContent = t('clear_btn');
+  document.querySelectorAll('.nav-label').forEach(el => { if (el.dataset.i18n) el.textContent = t(el.dataset.i18n); });
+  document.getElementById('dtab-medicine').textContent = t('medicine');
+  document.getElementById('dtab-symptoms').textContent = t('symptoms');
+  document.getElementById('dtab-triggers').textContent = t('triggers');
+  document.getElementById('dtab-timeline').textContent = t('timeline');
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', (btn.textContent === 'EN' && currentLang === 'en') || (btn.textContent === 'JP' && currentLang === 'ja'));
+  });
+  const today = new Date();
+  const opts = currentLang === 'ja' ? { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+  document.getElementById('header-date').textContent = today.toLocaleDateString(currentLang === 'ja' ? 'ja-JP' : 'en-US', opts);
+}
+
+function togglePeakFlow() {
+  const data = loadData(); if (!data.settings) data.settings = {};
+  data.settings.peakFlowEnabled = document.getElementById('setting-pf-toggle').checked;
+  saveData(data);
+  document.getElementById('pf-best-row').style.display = data.settings.peakFlowEnabled ? 'flex' : 'none';
+  document.getElementById('peak-flow-section').classList.toggle('visible', data.settings.peakFlowEnabled);
+}
+
+function savePFBest() {
+  const data = loadData(); if (!data.settings) data.settings = {};
+  data.settings.peakFlowBest = parseInt(document.getElementById('pf-best-input').value) || null;
+  saveData(data); showToast(t('saved'));
+}
+
+function saveFirebaseUrl() {
+  const url = document.getElementById('firebase-url-input').value.trim();
+  if (!url) return;
+  FIREBASE_URL = url.replace(/\/$/, '');
+  const data = loadData(); if (!data.settings) data.settings = {};
+  data.settings.firebaseUrl = FIREBASE_URL; saveData(data);
+  setSyncStatus('synced'); showToast(t('saved'));
+  syncFromFirebase().then(() => { renderLog(); renderDashboard(); });
+}
+
+function manualSync() { syncToFirebase(); showToast(t('syncing')); }
+
+function clearLocalData() {
+  if (!confirm(t('confirm_clear'))) return;
+  localStorage.removeItem(STORAGE_KEY); showToast(t('cleared')); location.reload();
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg; toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function init() {
+  const data = loadData();
+  const settings = data.settings || {};
+  if (settings.lang) currentLang = settings.lang;
+  if (settings.firebaseUrl) { FIREBASE_URL = settings.firebaseUrl; document.getElementById('firebase-url-input').value = FIREBASE_URL; }
+  if (settings.peakFlowEnabled) {
+    document.getElementById('setting-pf-toggle').checked = true;
+    document.getElementById('pf-best-row').style.display = 'flex';
+    if (settings.peakFlowBest) document.getElementById('pf-best-input').value = settings.peakFlowBest;
+  }
+  ensureTodayMedicine(data); saveData(data); updateAllText();
+  if (FIREBASE_URL) { syncFromFirebase().then(() => { renderDashboard(); renderLog(); }); }
+  else { renderDashboard(); }
+  setSyncStatus(FIREBASE_URL ? 'synced' : 'not_configured');
+}
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.bar-stack')) document.getElementById('bar-tooltip').classList.remove('visible');
+});
+
+init();
+</script>
+</body>
+</html>
